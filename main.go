@@ -19,10 +19,14 @@ import (
 	"github.com/danielgtaylor/huma/v2/adapters/humamux"
 	"github.com/gorilla/mux"
 
-	_ "go.elastic.co/apm/module/apmsql/mysql"
+	"github.com/Kaese72/huemie-lib/telemetry"
+	_ "github.com/go-sql-driver/mysql"
 )
 
 func main() {
+	shutdownTelemetry := telemetry.Setup(context.Background(), "appliance-registry")
+	defer shutdownTelemetry(context.Background())
+
 	if err := config.Loaded.Validate(); err != nil {
 		logging.Error(err.Error(), context.TODO())
 		os.Exit(1)
@@ -75,7 +79,7 @@ func main() {
 	huma.Post(api, "/appliance-registry/v0/appliances/{applianceId:[0-9]+}/secret/rotate", app.RotateOwnSecret)
 	huma.Post(api, "/appliance-registry/v0/argocd-plugin/api/v1/getparams.execute", app.PluginGetParams)
 
-	if err := http.ListenAndServe(fmt.Sprintf(":%d", config.Loaded.Port), router); err != nil {
+	if err := http.ListenAndServe(fmt.Sprintf(":%d", config.Loaded.Port), telemetry.Router(router)); err != nil {
 		logging.Error(err.Error(), context.TODO())
 	}
 }

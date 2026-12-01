@@ -9,7 +9,7 @@ import (
 	"github.com/Kaese72/appliance-registry/internal/config"
 	"github.com/Kaese72/appliance-registry/internal/logging"
 	"github.com/Kaese72/appliance-registry/internal/persistence"
-	"go.elastic.co/apm/module/apmsql"
+	"github.com/Kaese72/huemie-lib/telemetry"
 )
 
 var _ persistence.ApplianceRegistryDB = mariadbPersistence{}
@@ -19,7 +19,7 @@ type mariadbPersistence struct {
 }
 
 func NewMariadbPersistence(conf config.DatabaseConfig) (mariadbPersistence, error) {
-	db, err := apmsql.Open("mysql", fmt.Sprintf("%s:%s@tcp(%s:%d)/%s?parseTime=true&loc=UTC", conf.User, conf.Password, conf.Host, conf.Port, conf.Database))
+	db, err := telemetry.OpenDB("mysql", fmt.Sprintf("%s:%s@tcp(%s:%d)/%s?parseTime=true&loc=UTC", conf.User, conf.Password, conf.Host, conf.Port, conf.Database))
 	if err != nil {
 		logging.Fatal(err.Error(), context.Background())
 		return mariadbPersistence{}, err
