@@ -64,8 +64,17 @@ func (m mariadbPersistence) GetAppliance(ctx context.Context, id int64) (persist
 }
 
 func (m mariadbPersistence) ListAppliancesForGroup(ctx context.Context, groupID int64, filter persistence.ApplianceFilter) ([]persistence.Appliance, error) {
-	query := `SELECT ` + applianceColumns + ` FROM appliances WHERE groupId = ?`
-	args := []interface{}{groupID}
+	return m.listAppliances(ctx, `groupId = ?`, []interface{}{groupID}, filter)
+}
+
+func (m mariadbPersistence) ListAllAppliances(ctx context.Context, filter persistence.ApplianceFilter) ([]persistence.Appliance, error) {
+	return m.listAppliances(ctx, `TRUE`, nil, filter)
+}
+
+// listAppliances lists appliances matching where (with its args) and filter,
+// oldest first.
+func (m mariadbPersistence) listAppliances(ctx context.Context, where string, args []interface{}, filter persistence.ApplianceFilter) ([]persistence.Appliance, error) {
+	query := `SELECT ` + applianceColumns + ` FROM appliances WHERE ` + where
 	if filter.Status != "" {
 		query += ` AND status = ?`
 		args = append(args, filter.Status)
@@ -88,6 +97,21 @@ func (m mariadbPersistence) ListAppliancesForGroup(ctx context.Context, groupID 
 		appliances = append(appliances, a)
 	}
 	return appliances, rows.Err()
+}
+
+func (m mariadbPersistence) DeleteAppliance(ctx context.Context, id int64) error {
+	result, err := m.db.ExecContext(ctx, `DELETE FROM appliances WHERE id = ?`, id)
+	if err != nil {
+		return err
+	}
+	n, err := result.RowsAffected()
+	if err != nil {
+		return err
+	}
+	if n == 0 {
+		return sql.ErrNoRows
+	}
+	return nil
 }
 
 func (m mariadbPersistence) ListAppliancesByStatus(ctx context.Context, status persistence.ApplianceStatus) ([]persistence.Appliance, error) {

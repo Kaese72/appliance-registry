@@ -87,6 +87,14 @@ type ApplianceRegistryDB interface {
 	GetAppliance(ctx context.Context, id int64) (Appliance, error)
 	ListAppliancesForGroup(ctx context.Context, groupID int64, filter ApplianceFilter) ([]Appliance, error)
 	ListAppliancesByStatus(ctx context.Context, status ApplianceStatus) ([]Appliance, error)
+	// ListAllAppliances lists the appliances of every Group, for platform
+	// admins. filter applies as in ListAppliancesForGroup.
+	ListAllAppliances(ctx context.Context, filter ApplianceFilter) ([]Appliance, error)
+	// DeleteAppliance removes an appliance row together with its claim
+	// token, exchange code and login codes (ON DELETE CASCADE). It returns
+	// sql.ErrNoRows if there is no such appliance. It does not touch the
+	// cloud-side Secret; callers revoke first.
+	DeleteAppliance(ctx context.Context, id int64) error
 	SetApplianceStatus(ctx context.Context, id int64, status ApplianceStatus) error
 	// MarkApplianceClaimed moves an Appliance from pending to active and
 	// stamps claimedAt, in one statement so the two never drift apart.

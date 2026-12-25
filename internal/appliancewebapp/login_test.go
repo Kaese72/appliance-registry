@@ -28,6 +28,8 @@ type fakeDB struct {
 	appliance  persistence.Appliance
 	secretHash string
 	codes      map[string]persistence.LoginCode
+	// deleted is set by DeleteAppliance (see admin_test.go).
+	deleted bool
 }
 
 func (d *fakeDB) GetAppliance(_ context.Context, id int64) (persistence.Appliance, error) {
@@ -61,6 +63,8 @@ func (d *fakeDB) ConsumeLoginCode(_ context.Context, codeHash string, applianceI
 type fakeUserRegistry struct {
 	access userregistry.Access
 	err    error
+	// admins are the platform admins IsPlatformAdmin reports.
+	admins map[int64]bool
 	// asked records the (groupID, userID) of the last lookup.
 	askedGroup, askedUser int64
 }
@@ -68,6 +72,10 @@ type fakeUserRegistry struct {
 func (r *fakeUserRegistry) GetGroupMember(_ context.Context, groupID int64, userID int64) (userregistry.Access, error) {
 	r.askedGroup, r.askedUser = groupID, userID
 	return r.access, r.err
+}
+
+func (r *fakeUserRegistry) IsPlatformAdmin(_ context.Context, userID int64) (bool, error) {
+	return r.admins[userID], r.err
 }
 
 type harness struct {

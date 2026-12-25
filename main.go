@@ -77,6 +77,10 @@ func main() {
 	huma.Post(api, "/appliance-registry/v0/appliances/{applianceId:[0-9]+}/revoke", app.Revoke)
 	huma.Post(api, "/appliance-registry/v0/appliances/{applianceId:[0-9]+}/rotate", app.RotateSecret)
 	huma.Post(api, "/appliance-registry/v0/appliances/{applianceId:[0-9]+}/secret/rotate", app.RotateOwnSecret)
+	// Platform admin endpoints - see the README's "Platform admins".
+	huma.Get(api, "/appliance-registry/v0/admin/appliances", app.AdminListAppliances)
+	huma.Delete(api, "/appliance-registry/v0/admin/appliances/{applianceId:[0-9]+}", app.AdminDeleteAppliance)
+
 	huma.Post(api, "/appliance-registry/v0/argocd-plugin/api/v1/getparams.execute", app.PluginGetParams)
 
 	if err := http.ListenAndServe(fmt.Sprintf(":%d", config.Loaded.Port), telemetry.Router(router)); err != nil {

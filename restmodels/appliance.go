@@ -29,6 +29,14 @@ type ApplianceResponse struct {
 	LastSeenAt *time.Time `json:"lastSeenAt,omitempty"`
 }
 
+// AdminApplianceResponse is an Appliance as a platform admin sees it: with
+// the id of its owning Group, which appliance-registry knows only as a
+// number (the Group itself lives in cloud-user-registry).
+type AdminApplianceResponse struct {
+	ApplianceResponse
+	GroupID int64 `json:"groupId"`
+}
+
 // ClaimApplianceResponse is returned once, to the appliance itself, at the
 // end of a successful claim (and again, on demand, by rotate) - see the
 // README's "Claiming" and "Revocation / rotation".

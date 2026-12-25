@@ -1,7 +1,9 @@
-// Package userregistry is a minimal client for the one cloud-user-registry
-// endpoint this service needs: asking whether a user is currently a member of
-// a group. appliance-registry has no access to that service's database, so
-// this is how it learns who may access an appliance owned by a group.
+// Package userregistry is a minimal client for the cloud-user-registry
+// internal endpoints this service needs: asking whether a user is currently a
+// member of a group, and whether a user is a platform admin.
+// appliance-registry has no access to that service's database, so this is
+// how it learns who may access an appliance owned by a group, and who may use
+// its admin endpoints.
 package userregistry
 
 import (
@@ -31,6 +33,7 @@ type Access struct {
 
 type Client interface {
 	GetGroupMember(ctx context.Context, groupID int64, userID int64) (Access, error)
+	IsPlatformAdmin(ctx context.Context, userID int64) (bool, error)
 }
 
 type httpClient struct {
@@ -44,29 +47,40 @@ func NewClient(baseURL string, serviceToken string) Client {
 }
 
 func (c httpClient) GetGroupMember(ctx context.Context, groupID int64, userID int64) (Access, error) {
-	url := fmt.Sprintf("%s/cloud-user-registry/v0/internal/groups/%s/members/%s", c.baseURL, strconv.FormatInt(groupID, 10), strconv.FormatInt(userID, 10))
-	req, err := http.NewRequestWithContext(ctx, http.MethodGet, url, nil)
+	var out Access
+	err := c.get(ctx, fmt.Sprintf("/cloud-user-registry/v0/internal/groups/%s/members/%s", strconv.FormatInt(groupID, 10), strconv.FormatInt(userID, 10)), &out)
+	return out, err
+}
+
+func (c httpClient) IsPlatformAdmin(ctx context.Context, userID int64) (bool, error) {
+	var out struct {
+		PlatformAdmin bool `json:"platformAdmin"`
+	}
+	err := c.get(ctx, fmt.Sprintf("/cloud-user-registry/v0/internal/users/%s/platform-admin", strconv.FormatInt(userID, 10)), &out)
+	return out.PlatformAdmin, err
+}
+
+// get calls an internal cloud-user-registry endpoint and decodes its JSON
+// answer into out.
+func (c httpClient) get(ctx context.Context, path string, out interface{}) error {
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, c.baseURL+path, nil)
 	if err != nil {
-		return Access{}, err
+		return err
 	}
 	req.Header.Set("Authorization", "Bearer "+c.serviceToken)
 
 	resp, err := c.httpClient.Do(req)
 	if err != nil {
-		return Access{}, err
+		return err
 	}
 	defer resp.Body.Close()
 
 	body, err := io.ReadAll(resp.Body)
 	if err != nil {
-		return Access{}, err
+		return err
 	}
 	if resp.StatusCode != http.StatusOK {
-		return Access{}, fmt.Errorf("cloud-user-registry membership lookup failed with status %d: %s", resp.StatusCode, string(body))
+		return fmt.Errorf("cloud-user-registry %s failed with status %d: %s", path, resp.StatusCode, string(body))
 	}
-	var out Access
-	if err := json.Unmarshal(body, &out); err != nil {
-		return Access{}, err
-	}
-	return out, nil
+	return json.Unmarshal(body, out)
 }

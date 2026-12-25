@@ -329,6 +329,31 @@ include them. `?status=` narrows to a single status (so `?status=revoked`
 returns revoked appliances without needing `includeRevoked`). Both filters
 are applied in the database query.
 
+### Platform admins
+
+A *platform admin* (someone operating Humi Cloud, as opposed to an
+*administrator* of one **Group**; see cloud-user-registry's README) can,
+across every Group:
+
+* list all **Appliances**: `GET /appliance-registry/v0/admin/appliances`,
+  with the same `status` / `includeRevoked` filters as the ordinary list.
+  Each entry also carries its owning `groupId`.
+* delete an **Appliance**:
+  `DELETE /appliance-registry/v0/admin/appliances/{id}`. Unlike Revoke,
+  this removes the record entirely, with its claim token, exchange code and
+  login codes. It first does what Revoke does: the status becomes `revoked`
+  (so the ArgoCD plugin stops listing it and its cloud-connect-server is
+  pruned) and `cloud-connect-secret-<id>` is deleted. Only then is the row
+  removed. Every step is safe to repeat, so a call that fails half-way
+  (e.g. the Secret can't be deleted) leaves a revoked appliance behind and
+  can simply be retried.
+
+This service can't see who is a platform admin, so on every admin call it
+verifies the `use` token and then asks cloud-user-registry's internal
+listener (`GET /cloud-user-registry/v0/internal/users/{userId}/platform-admin`,
+same service token as the membership check). If that call fails, the
+request is refused with `502`.
+
 ## Architecture
 
 * Data stored in MariaDB, same pattern as cloud-user-registry.
@@ -355,7 +380,8 @@ are applied in the database query.
     above, since this caller has neither a group id nor an appliance id to
     present (see "Cloud-side cloud-connect-server provisioning" above).
 * This service has no access to cloud-user-registry's database, so for
-  "is this user a member of this group" it calls cloud-user-registry's
+  "is this user a member of this group" and "is this user a platform
+  admin" it calls cloud-user-registry's
   internal-only listener (`USER_REGISTRY_BASE_URL`, port 8081, never routed by
   the public ingress) with a service token (`USER_REGISTRY_SERVICE_TOKEN`).
 * This service does not talk to an appliance's local cluster directly, and
