@@ -51,13 +51,12 @@ func main() {
 	app := appliancewebapp.NewWebApp(
 		dbPersistence,
 		publicKey,
-		tokens.ParseTokenList(config.Loaded.Auth.ServiceTokens),
 		tokens.ParseTokenList(config.Loaded.Auth.PluginTokens),
 		claimTokenExpiry,
 		exchangeCodeExpiry,
 		config.Loaded.Hostname.BaseDomain,
 		secretWriter,
-		userregistry.NewClient(config.Loaded.UserRegistry.BaseURL, config.Loaded.UserRegistry.ServiceToken),
+		userregistry.NewClient(config.Loaded.UserRegistry.BaseURL, config.Loaded.UserRegistry.ServiceAccountTokenPath),
 	)
 
 	router := mux.NewRouter()

@@ -97,7 +97,7 @@ func newHarness(t *testing.T) harness {
 		codes:      map[string]persistence.LoginCode{},
 	}
 	reg := &fakeUserRegistry{access: userregistry.Access{IsMember: true, User: &userregistry.User{ID: 7, Username: "alice", Name: "Alice", Surname: "A", Email: "a@example.com"}}}
-	app := NewWebApp(db, &key.PublicKey, nil, nil, time.Hour, 5*time.Minute, "appliance.example", nil, reg)
+	app := NewWebApp(db, &key.PublicKey, nil, time.Hour, 5*time.Minute, "appliance.example", nil, reg)
 	return harness{app: app, db: db, reg: reg, key: key}
 }
 

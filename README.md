@@ -244,8 +244,7 @@ be committed to `huemie-gitops-base`:
   directly, at `POST /appliance-registry/v0/argocd-plugin/api/v1/getparams.execute`
   (ArgoCD's fixed suffix on whatever `baseUrl` the plugin is registered
   with), rather than a separate plugin service being stood up — it's just
-  another route on this service, backed by the same active-appliances
-  query as `GET /appliance-registry/v0/appliances?status=active`. Only
+  another route on this service. Only
   `active` appliances are ever returned, so nothing gets deployed before
   its secret exists. See huemie-gitops-base's
   `cloud/application-crds/applicationset-cloud-connect-server-fleet.yaml`
@@ -351,7 +350,7 @@ across every Group:
 This service can't see who is a platform admin, so on every admin call it
 verifies the `use` token and then asks cloud-user-registry's internal
 listener (`GET /cloud-user-registry/v0/internal/users/{userId}/platform-admin`,
-same service token as the membership check). If that call fails, the
+authenticated like the membership check). If that call fails, the
 request is refused with `502`.
 
 ## Architecture
@@ -376,14 +375,18 @@ request is refused with `502`.
     rotating its own secret) — its Appliance secret, verified against the stored hash and scoped to
     its own appliance id.
   * **The ArgoCD ApplicationSet Plugin generator** (the active-appliances
-    list only) — a static service bearer token, distinct from both of the
-    above, since this caller has neither a group id nor an appliance id to
+    list only) — a static bearer token (`AUTH_PLUGIN_TOKENS`), distinct from
+    the above, since this caller has neither a group id nor an appliance id to
     present (see "Cloud-side cloud-connect-server provisioning" above).
+    It can't be a Kubernetes ServiceAccount token, as between the cloud
+    services: ArgoCD runs on another cluster.
 * This service has no access to cloud-user-registry's database, so for
   "is this user a member of this group" and "is this user a platform
   admin" it calls cloud-user-registry's
   internal-only listener (`USER_REGISTRY_BASE_URL`, port 8081, never routed by
-  the public ingress) with a service token (`USER_REGISTRY_SERVICE_TOKEN`).
+  the public ingress), authenticated as this pod's own Kubernetes
+  ServiceAccount with a projected token
+  (`USER_REGISTRY_SERVICE_ACCOUNT_TOKEN_PATH`).
 * This service does not talk to an appliance's local cluster directly, and
   an appliance never receives cloud-admin credentials. It only ever pulls
   cloud-connect credentials for itself, once, via the claim flow.
@@ -393,10 +396,10 @@ request is refused with `502`.
   `cloud-connect-secret-<id>` for cloud-side `cloud-connect-server-<id>`
   pods (see "Cloud-side cloud-connect-server provisioning" above). It has
   no other Kubernetes permissions.
-* `GET /appliance-registry/v0/appliances?status=active` is a second,
-  narrower-purpose read endpoint (no secret material, just id/hostname)
-  meant to be polled by the ArgoCD ApplicationSet Plugin generator that
-  provisions cloud-side `cloud-connect-server-<id>` resources — see above.
+* `POST /appliance-registry/v0/argocd-plugin/api/v1/getparams.execute`
+  returns every active appliance (no secret material, just id/hostname) to the
+  ArgoCD ApplicationSet Plugin generator that provisions cloud-side
+  `cloud-connect-server-<id>` resources — see above.
 
 ## Future / explicitly out of scope for now
 

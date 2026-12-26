@@ -26,40 +26,31 @@ func (conf DatabaseConfig) Validate() error {
 	return nil
 }
 
-// AuthConfig configures the four distinct callers this service
+// AuthConfig configures the three distinct callers this service
 // authenticates - see the README's "Architecture" section:
 //   - a logged-in user, via a use JWT issued by cloud-user-registry, verified
 //     with UseTokenRSAPublicKeyPath
 //   - a freshly-installed appliance, via a single-use claim token this
 //     service generates itself (ClaimTokenExpiryMinutes controls its expiry)
-//   - a generic internal service caller of the ListAppliances endpoint, via
-//     ServiceTokens
-//   - the ArgoCD ApplicationSet Plugin generator specifically, via
-//     PluginTokens
+//   - the ArgoCD ApplicationSet Plugin generator, via PluginTokens
 //
-// ServiceTokens and PluginTokens are deliberately separate credentials, not
-// one shared secret: the plugin endpoint is reachable over the public
-// internet (ArgoCD's control plane generally can't reach this service's
-// in-cluster DNS - see huemie-gitops-base's cloud/application-crds/README.md),
-// so a leak of that one token shouldn't also compromise whatever else might
-// call the generic listing endpoint. Each is a comma-separated list rather
-// than a single value so a token can be rotated by adding the new value
-// everywhere before removing the old one, instead of a single synchronized
-// cutover across this service and its callers' configuration.
+// PluginTokens stays a static credential, unlike the Kubernetes
+// ServiceAccount tokens the cloud services use between themselves: ArgoCD
+// runs on another cluster, whose ServiceAccounts this cluster can't verify.
+// It is a comma-separated list rather than a single value so a token can be
+// rotated by adding the new value everywhere before removing the old one,
+// instead of a single synchronized cutover across this service and ArgoCD's
+// configuration.
 type AuthConfig struct {
 	UseTokenRSAPublicKeyPath  string `json:"use-token-rsa-public-key-path" mapstructure:"use-token-rsa-public-key-path"`
 	ClaimTokenExpiryMinutes   int    `json:"claim-token-expiry-minutes" mapstructure:"claim-token-expiry-minutes"`
 	ExchangeCodeExpiryMinutes int    `json:"exchange-code-expiry-minutes" mapstructure:"exchange-code-expiry-minutes"`
-	ServiceTokens             string `json:"service-tokens" mapstructure:"service-tokens"`
 	PluginTokens              string `json:"plugin-tokens" mapstructure:"plugin-tokens"`
 }
 
 func (conf AuthConfig) Validate() error {
 	if conf.UseTokenRSAPublicKeyPath == "" {
 		return errors.New("must supply auth use-token-rsa-public-key-path")
-	}
-	if conf.ServiceTokens == "" {
-		return errors.New("must supply auth service-tokens")
 	}
 	if conf.PluginTokens == "" {
 		return errors.New("must supply auth plugin-tokens")
@@ -68,18 +59,20 @@ func (conf AuthConfig) Validate() error {
 }
 
 // UserRegistryConfig points at cloud-user-registry's internal membership
-// endpoint. ServiceToken must be one of that service's auth service-tokens.
+// endpoint. ServiceAccountTokenPath is this pod's own projected,
+// audience-bound Kubernetes ServiceAccount token, which that listener verifies
+// via the TokenReview API (huemie-lib/k8sauth).
 type UserRegistryConfig struct {
-	BaseURL      string `json:"base-url" mapstructure:"base-url"`
-	ServiceToken string `json:"service-token" mapstructure:"service-token"`
+	BaseURL                 string `json:"base-url" mapstructure:"base-url"`
+	ServiceAccountTokenPath string `json:"service-account-token-path" mapstructure:"service-account-token-path"`
 }
 
 func (conf UserRegistryConfig) Validate() error {
 	if conf.BaseURL == "" {
 		return errors.New("must supply user-registry base-url")
 	}
-	if conf.ServiceToken == "" {
-		return errors.New("must supply user-registry service-token")
+	if conf.ServiceAccountTokenPath == "" {
+		return errors.New("must supply user-registry service-account-token-path")
 	}
 	return nil
 }
@@ -169,11 +162,10 @@ func init() {
 	viper.SetDefault("auth.claim-token-expiry-minutes", 60)
 	viper.BindEnv("auth.exchange-code-expiry-minutes")
 	viper.SetDefault("auth.exchange-code-expiry-minutes", 5)
-	viper.BindEnv("auth.service-tokens")
 	viper.BindEnv("auth.plugin-tokens")
 
 	viper.BindEnv("user-registry.base-url")
-	viper.BindEnv("user-registry.service-token")
+	viper.BindEnv("user-registry.service-account-token-path")
 
 	viper.BindEnv("hostname.base-domain")
 	viper.SetDefault("hostname.base-domain", "appliance.humi.kaese.space")

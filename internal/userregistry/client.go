@@ -12,7 +12,9 @@ import (
 	"fmt"
 	"io"
 	"net/http"
+	"os"
 	"strconv"
+	"strings"
 	"time"
 )
 
@@ -37,13 +39,16 @@ type Client interface {
 }
 
 type httpClient struct {
-	baseURL      string
-	serviceToken string
-	httpClient   *http.Client
+	baseURL    string
+	tokenPath  string
+	httpClient *http.Client
 }
 
-func NewClient(baseURL string, serviceToken string) Client {
-	return httpClient{baseURL: baseURL, serviceToken: serviceToken, httpClient: &http.Client{Timeout: 10 * time.Second}}
+// NewClient returns a Client for cloud-user-registry's internal listener at
+// baseURL. It authenticates with this pod's own projected Kubernetes
+// ServiceAccount token, read from tokenPath.
+func NewClient(baseURL string, tokenPath string) Client {
+	return httpClient{baseURL: baseURL, tokenPath: tokenPath, httpClient: &http.Client{Timeout: 10 * time.Second}}
 }
 
 func (c httpClient) GetGroupMember(ctx context.Context, groupID int64, userID int64) (Access, error) {
@@ -67,7 +72,13 @@ func (c httpClient) get(ctx context.Context, path string, out interface{}) error
 	if err != nil {
 		return err
 	}
-	req.Header.Set("Authorization", "Bearer "+c.serviceToken)
+	// Read on every call rather than cached: kubelet rotates a projected
+	// ServiceAccount token's contents in place.
+	token, err := os.ReadFile(c.tokenPath)
+	if err != nil {
+		return fmt.Errorf("failed to read service account token: %w", err)
+	}
+	req.Header.Set("Authorization", "Bearer "+strings.TrimSpace(string(token)))
 
 	resp, err := c.httpClient.Do(req)
 	if err != nil {

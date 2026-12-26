@@ -28,8 +28,7 @@ const maxHostnameLabelAttempts = 5
 
 // pluginRateLimit and pluginRateBurst throttle PluginGetParams, the one
 // endpoint on this service reachable from the public internet behind a
-// single static bearer token (see AuthConfig's doc comment on why it's a
-// separate token from the generic service-token path). Its only legitimate
+// single static bearer token (see AuthConfig's doc comment). Its only legitimate
 // caller is the ApplicationSet's own requeueAfterSeconds poll - see
 // huemie-gitops-base's cloud/application-crds - which is far slower than
 // this, so the limit only ever bites a token-guessing attempt, not real
@@ -41,7 +40,6 @@ const pluginRateBurst = 2
 type webApp struct {
 	persistence        persistence.ApplianceRegistryDB
 	publicKey          *rsa.PublicKey
-	serviceTokens      []string
 	pluginTokens       []string
 	pluginLimiter      *rate.Limiter
 	claimTokenExpiry   time.Duration
@@ -54,7 +52,6 @@ type webApp struct {
 func NewWebApp(
 	p persistence.ApplianceRegistryDB,
 	publicKey *rsa.PublicKey,
-	serviceTokens []string,
 	pluginTokens []string,
 	claimTokenExpiry time.Duration,
 	exchangeCodeExpiry time.Duration,
@@ -65,7 +62,6 @@ func NewWebApp(
 	return webApp{
 		persistence:        p,
 		publicKey:          publicKey,
-		serviceTokens:      serviceTokens,
 		pluginTokens:       pluginTokens,
 		pluginLimiter:      rate.NewLimiter(pluginRateLimit, pluginRateBurst),
 		claimTokenExpiry:   claimTokenExpiry,
@@ -293,18 +289,11 @@ func (app webApp) Enroll(ctx context.Context, input *struct {
 	}, nil
 }
 
-// ListAppliances serves two distinct callers on the one route - see the
-// README's "Listing" section:
-//   - a generic internal service caller, authenticated with one of
-//     serviceTokens, always gets every active Appliance regardless of
-//     owner, with no secret material in the response. The ArgoCD
-//     ApplicationSet Plugin generator does NOT use this path - it has its
-//     own dedicated endpoint and token set, PluginGetParams, since it's
-//     reachable over the public internet;
-//   - a logged-in user, authenticated with a use token, gets only the
-//     Appliances owned by their current group, optionally filtered by
-//     ?status=. Revoked appliances are omitted unless ?includeRevoked=true
-//     (an explicit ?status=revoked also returns them).
+// ListAppliances returns the Appliances owned by the logged-in user's current
+// group, optionally filtered by ?status=. Revoked appliances are omitted
+// unless ?includeRevoked=true (an explicit ?status=revoked also returns them).
+// The ArgoCD ApplicationSet Plugin generator, which needs every active
+// Appliance, has its own endpoint: PluginGetParams.
 func (app webApp) ListAppliances(ctx context.Context, input *struct {
 	Authorization  string `header:"Authorization"`
 	Status         string `query:"status"`
@@ -312,15 +301,6 @@ func (app webApp) ListAppliances(ctx context.Context, input *struct {
 }) (*struct {
 	Body []restmodels.ApplianceResponse
 }, error) {
-	if err := tokens.CheckServiceTokens(app.serviceTokens, input.Authorization); err == nil {
-		appliances, err := app.persistence.ListAppliancesByStatus(ctx, persistence.StatusActive)
-		if err != nil {
-			logging.ErrorErr(err, ctx)
-			return nil, huma.Error500InternalServerError("failed to list appliances")
-		}
-		return app.applianceListResponse(appliances), nil
-	}
-
 	_, groupID, err := cloudtoken.FromAuthHeader(app.publicKey, input.Authorization)
 	if err != nil {
 		return nil, huma.Error401Unauthorized("invalid or expired token")
@@ -748,10 +728,9 @@ func (app webApp) issueNewSecret(ctx context.Context, appliance persistence.Appl
 // standing up a separate plugin service - see huemie-gitops-base's
 // cloud/application-crds/applicationset-cloud-connect-server-fleet.yaml,
 // which polls this endpoint to instantiate one cloud-connect-server-<id>
-// per active Appliance. Authenticated with its own dedicated pluginTokens
-// (not the generic serviceTokens ListAppliances uses) since this endpoint,
-// unlike the rest of this service, is reachable over the public internet -
-// see AuthConfig's doc comment. Rate-limited for the same reason: it's a
+// per active Appliance. Authenticated with its own static pluginTokens,
+// since ArgoCD runs on another cluster and calls this over the public
+// internet - see AuthConfig's doc comment. Rate-limited for the same reason: it's a
 // single static bearer token sitting on the open internet, so it needs its
 // own defense against being brute-forced, independent of whatever's in
 // front of the rest of this service.
