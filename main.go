@@ -61,26 +61,26 @@ func main() {
 
 	router := mux.NewRouter()
 	humaConfig := huma.DefaultConfig("appliance-registry", "1.0.0")
-	humaConfig.OpenAPIPath = "/appliance-registry/openapi"
-	humaConfig.DocsPath = "/appliance-registry/docs"
+	humaConfig.OpenAPIPath = "/service/appliance-registry/openapi"
+	humaConfig.DocsPath = "/service/appliance-registry/docs"
 	api := humamux.New(router, humaConfig)
 
-	huma.Post(api, "/appliance-registry/v0/appliances", app.Register)
-	huma.Get(api, "/appliance-registry/v0/appliances", app.ListAppliances)
-	huma.Post(api, "/appliance-registry/v0/appliances/enroll", app.Enroll)
-	huma.Post(api, "/appliance-registry/v0/appliances/{applianceId:[0-9]+}/claim", app.Claim)
-	huma.Post(api, "/appliance-registry/v0/appliances/{applianceId:[0-9]+}/enroll/redeem", app.EnrollRedeem)
-	huma.Post(api, "/appliance-registry/v0/appliances/{applianceId:[0-9]+}/login-code", app.CreateLoginCode)
-	huma.Post(api, "/appliance-registry/v0/appliances/{applianceId:[0-9]+}/login-code/redeem", app.RedeemLoginCode)
-	huma.Get(api, "/appliance-registry/v0/appliances/{applianceId:[0-9]+}/access/{userId:[0-9]+}", app.CheckAccess)
-	huma.Post(api, "/appliance-registry/v0/appliances/{applianceId:[0-9]+}/revoke", app.Revoke)
-	huma.Post(api, "/appliance-registry/v0/appliances/{applianceId:[0-9]+}/rotate", app.RotateSecret)
-	huma.Post(api, "/appliance-registry/v0/appliances/{applianceId:[0-9]+}/secret/rotate", app.RotateOwnSecret)
+	huma.Post(api, "/service/appliance-registry/v0/appliances", app.Register)
+	huma.Get(api, "/service/appliance-registry/v0/appliances", app.ListAppliances)
+	huma.Post(api, "/service/appliance-registry/v0/appliances/enroll", app.Enroll)
+	huma.Post(api, "/service/appliance-registry/v0/appliances/{applianceId:[0-9]+}/claim", app.Claim)
+	huma.Post(api, "/service/appliance-registry/v0/appliances/{applianceId:[0-9]+}/enroll/redeem", app.EnrollRedeem)
+	huma.Post(api, "/service/appliance-registry/v0/appliances/{applianceId:[0-9]+}/login-code", app.CreateLoginCode)
+	huma.Post(api, "/service/appliance-registry/v0/appliances/{applianceId:[0-9]+}/login-code/redeem", app.RedeemLoginCode)
+	huma.Get(api, "/service/appliance-registry/v0/appliances/{applianceId:[0-9]+}/access/{userId:[0-9]+}", app.CheckAccess)
+	huma.Post(api, "/service/appliance-registry/v0/appliances/{applianceId:[0-9]+}/revoke", app.Revoke)
+	huma.Post(api, "/service/appliance-registry/v0/appliances/{applianceId:[0-9]+}/rotate", app.RotateSecret)
+	huma.Post(api, "/service/appliance-registry/v0/appliances/{applianceId:[0-9]+}/secret/rotate", app.RotateOwnSecret)
 	// Platform admin endpoints - see the README's "Platform admins".
-	huma.Get(api, "/appliance-registry/v0/admin/appliances", app.AdminListAppliances)
-	huma.Delete(api, "/appliance-registry/v0/admin/appliances/{applianceId:[0-9]+}", app.AdminDeleteAppliance)
+	huma.Get(api, "/service/appliance-registry/v0/admin/appliances", app.AdminListAppliances)
+	huma.Delete(api, "/service/appliance-registry/v0/admin/appliances/{applianceId:[0-9]+}", app.AdminDeleteAppliance)
 
-	huma.Post(api, "/appliance-registry/v0/argocd-plugin/api/v1/getparams.execute", app.PluginGetParams)
+	huma.Post(api, "/service/appliance-registry/v0/argocd-plugin/api/v1/getparams.execute", app.PluginGetParams)
 
 	if err := http.ListenAndServe(fmt.Sprintf(":%d", config.Loaded.Port), telemetry.Router(router)); err != nil {
 		logging.Error(err.Error(), context.TODO())

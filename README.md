@@ -100,7 +100,7 @@ appliance id and claim token they were given during registration. The
 appliance calls this service once:
 
 ```
-POST /appliance-registry/v0/appliances/{id}/claim
+POST /service/appliance-registry/v0/appliances/{id}/claim
 Authorization: Bearer <claim token>
 ```
 
@@ -136,7 +136,7 @@ state machine — a `pending` **Appliance** plus a **Claim token** — but never
 exposes the claim token to a browser:
 
 ```
-POST /appliance-registry/v0/appliances/enroll
+POST /service/appliance-registry/v0/appliances/enroll
 Authorization: Bearer <use token>
 ```
 
@@ -151,7 +151,7 @@ The appliance's own `cloud-connect-client` redeems the code itself,
 server-to-server, independent of the tunnel (which doesn't exist yet):
 
 ```
-POST /appliance-registry/v0/appliances/{id}/enroll/redeem
+POST /service/appliance-registry/v0/appliances/{id}/enroll/redeem
 Authorization: Bearer <exchange code>
 ```
 
@@ -176,7 +176,7 @@ server-to-server - and never lets a user token reach the appliance:
    cloud login; it remembers a `state` and sends the browser to cloud-ui's
    `/appliance-login` page.
 2. Once signed in to the cloud, cloud-ui calls
-   `POST /appliance-registry/v0/appliances/{id}/login-code` with the user's
+   `POST /service/appliance-registry/v0/appliances/{id}/login-code` with the user's
    `use` token. The caller's group must own the appliance (404 otherwise, as
    with revoke/rotate). The response is a short-lived, single-use **login
    code** together with the appliance's registered `hostname`. cloud-ui
@@ -193,7 +193,7 @@ server-to-server - and never lets a user token reach the appliance:
    **Appliance secret**:
 
    ```
-   POST /appliance-registry/v0/appliances/{id}/login-code/redeem
+   POST /service/appliance-registry/v0/appliances/{id}/login-code/redeem
    Authorization: Bearer <appliance secret>
    {"code": "..."}
    ```
@@ -210,7 +210,7 @@ server-to-server - and never lets a user token reach the appliance:
 eight minutes. Each time it is presented for a cloud user, the appliance asks:
 
 ```
-GET /appliance-registry/v0/appliances/{id}/access/{cloudUserId}
+GET /service/appliance-registry/v0/appliances/{id}/access/{cloudUserId}
 Authorization: Bearer <appliance secret>
 ```
 
@@ -241,7 +241,7 @@ be committed to `huemie-gitops-base`:
   templating one child `Application` per active appliance, the same way
   `application-crds/` in hallen-gitops-base templates one Application per
   operator/instance. This service speaks that generator's wire protocol
-  directly, at `POST /appliance-registry/v0/argocd-plugin/api/v1/getparams.execute`
+  directly, at `POST /service/appliance-registry/v0/argocd-plugin/api/v1/getparams.execute`
   (ArgoCD's fixed suffix on whatever `baseUrl` the plugin is registered
   with), rather than a separate plugin service being stood up — it's just
   another route on this service. Only
@@ -295,7 +295,7 @@ An *administrator* of the owning **Group** can:
 * An **enrolled appliance** can **rotate its own secret**:
 
   ```
-  POST /appliance-registry/v0/appliances/{id}/secret/rotate
+  POST /service/appliance-registry/v0/appliances/{id}/secret/rotate
   Authorization: Bearer <current appliance secret>
   ```
 
@@ -334,11 +334,11 @@ A *platform admin* (someone operating Humi Cloud, as opposed to an
 *administrator* of one **Group**; see cloud-user-registry's README) can,
 across every Group:
 
-* list all **Appliances**: `GET /appliance-registry/v0/admin/appliances`,
+* list all **Appliances**: `GET /service/appliance-registry/v0/admin/appliances`,
   with the same `status` / `includeRevoked` filters as the ordinary list.
   Each entry also carries its owning `groupId`.
 * delete an **Appliance**:
-  `DELETE /appliance-registry/v0/admin/appliances/{id}`. Unlike Revoke,
+  `DELETE /service/appliance-registry/v0/admin/appliances/{id}`. Unlike Revoke,
   this removes the record entirely, with its claim token, exchange code and
   login codes. It first does what Revoke does: the status becomes `revoked`
   (so the ArgoCD plugin stops listing it and its cloud-connect-server is
@@ -349,14 +349,14 @@ across every Group:
 
 This service can't see who is a platform admin, so on every admin call it
 verifies the `use` token and then asks cloud-user-registry's internal
-listener (`GET /cloud-user-registry/v0/internal/users/{userId}/platform-admin`,
+listener (`GET /service/cloud-user-registry-internal/v0/users/{userId}/platform-admin`,
 authenticated like the membership check). If that call fails, the
 request is refused with `502`.
 
 ## Architecture
 
 * Data stored in MariaDB, same pattern as cloud-user-registry.
-* REST API under `/appliance-registry/v0/...`.
+* REST API under `/service/appliance-registry/v0/...`.
 * Four distinct caller types, four distinct auth mechanisms — nothing is
   left unauthenticated (the appliance additionally authenticates with its
   secret after enrollment, for cloud login — see "Cloud login"):
@@ -396,7 +396,7 @@ request is refused with `502`.
   `cloud-connect-secret-<id>` for cloud-side `cloud-connect-server-<id>`
   pods (see "Cloud-side cloud-connect-server provisioning" above). It has
   no other Kubernetes permissions.
-* `POST /appliance-registry/v0/argocd-plugin/api/v1/getparams.execute`
+* `POST /service/appliance-registry/v0/argocd-plugin/api/v1/getparams.execute`
   returns every active appliance (no secret material, just id/hostname) to the
   ArgoCD ApplicationSet Plugin generator that provisions cloud-side
   `cloud-connect-server-<id>` resources — see above.

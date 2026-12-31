@@ -53,7 +53,7 @@ func NewClient(baseURL string, tokenPath string) Client {
 
 func (c httpClient) GetGroupMember(ctx context.Context, groupID int64, userID int64) (Access, error) {
 	var out Access
-	err := c.get(ctx, fmt.Sprintf("/cloud-user-registry/v0/internal/groups/%s/members/%s", strconv.FormatInt(groupID, 10), strconv.FormatInt(userID, 10)), &out)
+	err := c.get(ctx, fmt.Sprintf("/service/cloud-user-registry-internal/v0/groups/%s/members/%s", strconv.FormatInt(groupID, 10), strconv.FormatInt(userID, 10)), &out)
 	return out, err
 }
 
@@ -61,7 +61,7 @@ func (c httpClient) IsPlatformAdmin(ctx context.Context, userID int64) (bool, er
 	var out struct {
 		PlatformAdmin bool `json:"platformAdmin"`
 	}
-	err := c.get(ctx, fmt.Sprintf("/cloud-user-registry/v0/internal/users/%s/platform-admin", strconv.FormatInt(userID, 10)), &out)
+	err := c.get(ctx, fmt.Sprintf("/service/cloud-user-registry-internal/v0/users/%s/platform-admin", strconv.FormatInt(userID, 10)), &out)
 	return out.PlatformAdmin, err
 }
 
